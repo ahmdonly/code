@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ساحب ومُجمّع مشاريع CodePen</title>
+    <!-- تحميل Tailwind CSS للتنسيق المتجاوب -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- تحميل مكتبة JSZip لفك ودمج ملفات Export ZIP من CodePen -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <!-- خطوط عربية وأكواد واضحة -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Cairo', 'sans-serif'],
+                        mono: ['Fira Code', 'monospace'],
+                    },
+                    colors: {
+                        gh: {
+                            bg: '#0d1117',
+                            card: '#161b22',
+                            border: '#30363d',
+                            input: '#010409',
+                            blue: '#58a6ff',
+                            green: '#2ea043',
+                            greenHover: '#3fb950',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* تحسين التمرير واللمس على الهواتف */
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            background-color: #0d1117;
+            color: #e6edf3;
+            overflow-x: hidden;
+        }
+        .code-box {
+            direction: ltr;
+            text-align: left;
+            tab-size: 2;
+        }
+        /* وضع ملء الشاشة للمعاينة */
+        .fullscreen-preview {
+            position: fixed !important;
+            inset: 0 !important;
+            z-index: 60 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            border-radius: 0 !important;
+            margin: 0 !important;
+            background: #0d1117 !important;
+        }
+        .fullscreen-preview iframe {
+            height: calc(100vh - 56px) !important;
+        }
+        /* إخفاء شريط التمرير في التبويبات الأفقية مع إبقاء التمرير شغالاً */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans pb-10">
+
+    <!-- إشعار منبثق (Toast) -->
+    <div id="toast" class="fixed bottom-5 left-4 right-4 sm:left-auto sm:right-6 sm:w-96 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none flex items-center gap-3 px-4 py-3.5 rounded-2xl shadow-2xl border bg-gh-card border-gh-border text-white">
+        <span id="toastIcon" class="text-lg shrink-0">✅</span>
+        <span id="toastText" class="text-sm font-bold leading-snug">تمت العملية بنجاح</span>
+    </div>
+
+    <!-- الشريط العلوي المبسط -->
+    <header class="bg-gh-card/90 backdrop-blur-md border-b border-gh-border sticky top-0 z-30">
+        <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-emerald-500 flex items-center justify-center shadow-lg shrink-0">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-extrabold text-white leading-tight">ساحب مشاريع CodePen</h1>
+                    <p class="text-[11px] sm:text-xs text-slate-400">اسحب الأنميشن واجمعه في ملف واحد بضغطة زر</p>
+                </div>
+            </div>
+
+            <!-- شارة الحالة الحية -->
+            <div id="statusPill" class="px-3 py-1.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-gh-border flex items-center gap-1.5">
+                <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                <span id="statusText">جاهز</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- المحتوى الرئيسي (مصمم بعرض مثالي للهاتف والتابلت) -->
+    <main class="max-w-3xl w-full mx-auto px-3 sm:px-4 pt-4 space-y-4 flex-1">
+
+        <!-- بطاقة الإدخال الرئيسية (طريقتان للسحب بدون تعقيد) -->
+        <section class="bg-gh-card border border-gh-border rounded-2xl p-3.5 sm:p-5 shadow-xl space-y-4">
+            
+            <!-- أزرار التبديل بين طريقة الرابط وطريقة ملف ZIP -->
+            <div class="grid grid-cols-2 gap-1.5 bg-gh-input p-1.5 rounded-xl border border-gh-border">
+                <button id="modeUrlBtn" onclick="switchInputMode('url')" class="min-h-[44px] rounded-lg text-xs sm:text-sm font-bold transition-all bg-gh-blue text-slate-950 shadow-md flex items-center justify-center gap-1.5 cursor-pointer">
+                    <span>🔗</span>
+                    <span>سحب بالرابط المباشر</span>
+                </button>
+                <button id="modeZipBtn" onclick="switchInputMode('zip')" class="min-h-[44px] rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-400 hover:text-white flex items-center justify-center gap-1.5 cursor-pointer">
+                    <span>📦</span>
+                    <span>استيراد ملف ZIP</span>
+                </button>
+            </div>
+
+            <!-- الوضع 1: السحب عبر رابط CodePen -->
+            <div id="urlModePanel" class="space-y-3">
+                <div class="relative">
+                    <input type="url" id="penUrlInput" dir="ltr" inputmode="url" placeholder="https://codepen.io/user/pen/xxxxx" class="w-full min-h-[50px] bg-gh-input border border-gh-border focus:border-gh-blue rounded-xl px-3.5 py-3 text-sm font-mono text-white placeholder-slate-500 outline-none transition-colors">
+                </div>
+
+                <!-- أزرار كبيرة مريحة لإبهام اليد على الهاتف -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button onclick="pasteAndFetch()" class="min-h-[48px] bg-gh-green hover:bg-gh-greenHover active:scale-[0.98] text-white font-extrabold text-sm rounded-xl shadow-lg shadow-emerald-900/30 flex items-center justify-center gap-2 transition-all cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+                        </svg>
+                        <span>لصق وسحب فوراً</span>
+                    </button>
+
+                    <button onclick="fetchFromInput()" class="min-h-[48px] bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-white border border-gh-border font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer">
+                        <svg class="w-5 h-5 text-gh-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                        </svg>
+                        <span>تشغيل الرابط</span>
+                    </button>
+                </div>
+
+                <!-- تنبيه ذكي يظهر في حال حظر CORS أو المشاريع الخاصة -->
+                <div id="corsFallbackBanner" class="hidden bg-amber-950/50 border border-amber-500/40 rounded-xl p-3 text-xs text-amber-200 space-y-2">
+                    <p class="font-bold">⚠️ تعذر السحب المباشر لأن المشروع محمي أو خاص.</p>
+                    <p class="text-amber-300/90 leading-relaxed">الحل السريع: في صفحة CodePen اضغط <b>Export</b> ثم <b>Export .zip</b>، وبعدها اضغط الزر أدناه لاختيار الملف:</p>
+                    <button onclick="switchInputMode('zip')" class="w-full min-h-[42px] bg-amber-500 text-slate-950 font-extrabold rounded-lg mt-1 cursor-pointer">
+                        الانتقال لاستيراد ملف ZIP 📦
+                    </button>
+                </div>
+            </div>
+
+            <!-- الوضع 2: استيراد ملف Export ZIP -->
+            <div id="zipModePanel" class="hidden space-y-3">
+                <label for="zipFileInput" class="flex flex-col items-center justify-center w-full min-h-[130px] border-2 border-dashed border-gh-border hover:border-gh-blue bg-gh-input/70 rounded-2xl p-4 text-center cursor-pointer transition-colors">
+                    <span class="text-3xl mb-1.5">📦</span>
+                    <span class="text-sm font-bold text-white">اضغط لاختيار ملف ZIP من هاتفك</span>
+                    <span class="text-xs text-slate-400 mt-1">سيتم فك الضغط ودمج dist/index.html تلقائياً</span>
+                    <input type="file" id="zipFileInput" accept=".zip,application/zip" class="hidden" onchange="handleZipUpload(event)">
+                </label>
+            </div>
+
+            <!-- شريط المكتبات المكتشفة تلقائياً -->
+            <div id="detectedLibsBox" class="hidden pt-2 border-t border-gh-border/70">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-bold text-slate-400">المكتبات المربوطة تلقائياً:</span>
+                    <button onclick="promptAddCustomLib()" class="text-xs text-gh-blue font-bold hover:underline cursor-pointer">+ إضافة رابط مكتبة</button>
+                </div>
+                <div id="libsBadges" class="flex flex-wrap gap-1.5"></div>
+            </div>
+        </section>
+
+        <!-- قسم العرض والتحكم الرئيسي (تبويبات الهاتف) -->
+        <section class="bg-gh-card border border-gh-border rounded-2xl overflow-hidden shadow-xl">
+            
+            <!-- شريط التبويبات الرئيسي -->
+            <div class="grid grid-cols-3 border-b border-gh-border bg-gh-input/60">
+                <button id="tabPreviewBtn" onclick="switchMainTab('preview')" class="min-h-[48px] text-xs sm:text-sm font-extrabold border-b-2 border-gh-blue text-gh-blue bg-gh-card/50 flex items-center justify-center gap-1.5 cursor-pointer">
+                    <span>👁️</span>
+                    <span>المعاينة</span>
+                </button>
+                <button id="tabOutputBtn" onclick="switchMainTab('output')" class="min-h-[48px] text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-white flex items-center justify-center gap-1.5 cursor-pointer">
+                    <span>📄</span>
+                    <span>الكود الموحد</span>
+                </button>
+                <button id="tabEditBtn" onclick="switchMainTab('edit')" class="min-h-[48px] text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-white flex items-center justify-center gap-1.5 cursor-pointer">
+                    <span>✏️</span>
+                    <span>تعديل سريع</span>
+                </button>
+            </div>
+
+            <!-- 1. تبويب المعاينة الحية (Live Preview) -->
+            <div id="panelPreview" class="flex flex-col">
+                <div class="px-3.5 py-2.5 bg-gh-card border-b border-gh-border flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-slate-400">شاشة التشغيل المباشر</span>
+                    <div class="flex items-center gap-2">
+                        <button onclick="rebuildAndRender(true)" class="min-h-[38px] px-3 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-lg border border-gh-border flex items-center gap-1 cursor-pointer">
+                            <span>🔄</span>
+                            <span>إعادة</span>
+                        </button>
+                        <button onclick="toggleFullScreen()" id="fsBtn" class="min-h-[38px] px-3 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-lg border border-gh-border flex items-center gap-1 cursor-pointer">
+                            <span>⛶</span>
+                            <span id="fsBtnLabel">تكبير</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="w-full bg-white relative">
+                    <iframe id="liveIframe" title="معاينة الأنميشن" sandbox="allow-scripts allow-same-origin allow-modals allow-forms" class="w-full h-[400px] sm:h-[460px] border-0 block"></iframe>
+                </div>
+            </div>
+
+            <!-- 2. تبويب الكود الموحد النهائي (Single File Code) -->
+            <div id="panelOutput" class="hidden p-3.5 sm:p-4 space-y-3">
+                <!-- أزرار النسخ والتحميل الضخمة للهاتف -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button onclick="copyFinalCode()" class="min-h-[50px] bg-gh-green hover:bg-gh-greenHover active:scale-[0.98] text-white font-extrabold text-sm rounded-xl shadow-lg flex items-center justify-center gap-2 transition-all cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+                        </svg>
+                        <span>نسخ الكود بالكامل (ملف واحد)</span>
+                    </button>
+
+                    <button onclick="downloadSingleFile()" class="min-h-[50px] bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-white border border-gh-border font-bold text-sm rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer">
+                        <svg class="w-5 h-5 text-gh-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                        <span>تحميل كـ index.html</span>
+                    </button>
+                </div>
+
+                <textarea id="finalCodeBox" readonly spellcheck="false" class="code-box w-full h-[360px] bg-gh-input border border-gh-border rounded-xl p-3.5 font-mono text-xs text-emerald-300 outline-none resize-y leading-relaxed"></textarea>
+            </div>
+
+            <!-- 3. تبويب التعديل السريع (Quick Edit) -->
+            <div id="panelEdit" class="hidden p-3.5 sm:p-4 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex gap-1.5 bg-gh-input p-1 rounded-xl border border-gh-border">
+                        <button id="subHtmlBtn" onclick="switchEditSubTab('html')" class="min-h-[38px] px-3.5 rounded-lg text-xs font-mono font-bold bg-orange-500/20 text-orange-400 border border-orange-500/40 cursor-pointer">HTML</button>
+                        <button id="subCssBtn" onclick="switchEditSubTab('css')" class="min-h-[38px] px-3.5 rounded-lg text-xs font-mono font-bold text-slate-400 cursor-pointer">CSS</button>
+                        <button id="subJsBtn" onclick="switchEditSubTab('js')" class="min-h-[38px] px-3.5 rounded-lg text-xs font-mono font-bold text-slate-400 cursor-pointer">JS</button>
+                    </div>
+                    <button onclick="applyManualEdits()" class="min-h-[38px] px-3.5 bg-gh-blue text-slate-950 text-xs font-extrabold rounded-xl cursor-pointer">
+                        تحديث المعاينة ✓
+                    </button>
+                </div>
+
+                <textarea id="editHtmlArea" spellcheck="false" placeholder="كود HTML..." class="code-box w-full h-[340px] bg-gh-input border border-gh-border rounded-xl p-3.5 font-mono text-xs text-slate-200 outline-none resize-y"></textarea>
+                <textarea id="editCssArea" spellcheck="false" placeholder="كود CSS..." class="code-box hidden w-full h-[340px] bg-gh-input border border-gh-border rounded-xl p-3.5 font-mono text-xs text-slate-200 outline-none resize-y"></textarea>
+                <textarea id="editJsArea" spellcheck="false" placeholder="كود JS..." class="code-box hidden w-full h-[340px] bg-gh-input border border-gh-border rounded-xl p-3.5 font-mono text-xs text-slate-200 outline-none resize-y"></textarea>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- نافذة منبثقة صغيرة لإضافة رابط مكتبة يدوياً بدون استخدام prompt() -->
+    <div id="customLibModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-gh-card border border-gh-border rounded-2xl w-full max-w-md p-4 space-y-3 shadow-2xl">
+            <h3 class="text-sm font-extrabold text-white">إضافة مكتبة خارجية (CDN)</h3>
+            <p class="text-xs text-slate-400">الصق رابط ملف JS أو CSS خارجي وسيتم دمجه تلقائياً:</p>
+            <input type="url" id="modalLibUrlInput" dir="ltr" placeholder="https://cdnjs.cloudflare.com/ajax/libs/..." class="w-full min-h-[46px] bg-gh-input border border-gh-border rounded-xl px-3 text-xs font-mono text-white outline-none">
+            <div class="flex justify-end gap-2 pt-1">
+                <button onclick="closeCustomLibModal()" class="min-h-[42px] px-4 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">إلغاء</button>
+                <button onclick="confirmAddCustomLib()" class="min-h-[42px] px-4 rounded-xl bg-gh-blue text-slate-950 text-xs font-extrabold cursor-pointer">إضافة ودمج</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // حالة التطبيق المركزية
+        const state = {
+            html: '',
+            css: '',
+            js: '',
+            headTags: [],   // وسوم <link> و <meta>
+            scriptTags: [], // روابط <script src="...">
+            title: 'CodePen Animation'
+        };
+
+        // قائمة الوسطاء (CORS Proxies) مع التبديل التلقائي عند تعطل أحدها
+        const CORS_PROXIES = [
+            (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+            (url) => `https://corsproxy.io/?${encodeURIComponent(url)}`,
+            (url) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`
+        ];
+
+        // قاموس الكشف الذكي عن المكتبات من خلال تحليل الكود البرمجي
+        const SMART_LIB_SIGNATURES = [
+            {
+                name: 'GSAP Core',
+                regex: /\bgsap\b/,
+                url: 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js'
+            },
+            {
+                name: 'GSAP ScrollTrigger',
+                regex: /\bScrollTrigger\b/,
+                url: 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js'
+            },
+            {
+                name: 'GSAP TextPlugin',
+                regex: /\bTextPlugin\b/,
+                url: 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/TextPlugin.min.js'
+            },
+            {
+                name: 'Three.js',
+                regex: /\bTHREE\b/,
+                url: 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'
+            },
+            {
+                name: 'Anime.js',
+                regex: /\banime\s*\(/,
+                url: 'https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.2/anime.min.js'
+            },
+            {
+                name: 'Lenis Smooth Scroll',
+                regex: /\bnew\s+Lenis\b/,
+                url: 'https://unpkg.com/@studio-freight/lenis@1.0.42/dist/lenis.min.js'
+            },
+            {
+                name: 'Swiper.js',
+                regex: /\bnew\s+Swiper\b/,
+                js: 'https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js',
+                css: 'https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css'
+            },
+            {
+                name: 'p5.js',
+                regex: /\bfunction\s+setup\s*\(\)/,
+                url: 'https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js'
+            },
+            {
+                name: 'Canvas Confetti',
+                regex: /\bconfetti\s*\(/,
+                url: 'https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js'
+            },
+            {
+                name: 'jQuery',
+                regex: /\$\(\s*['"`#\.a-zA-Z]/,
+                url: 'https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js'
+            }
+        ];
+
+        // --- دوال الواجهة والتنبيهات ---
+
+        function setStatus(text, type = 'idle') {
+            const pill = document.getElementById('statusPill');
+            const dot = document.getElementById('statusDot');
+            const label = document.getElementById('statusText');
+            label.textContent = text;
+
+            if (type === 'loading') {
+                pill.className = 'px-3 py-1.5 rounded-full text-xs font-bold bg-blue-950 text-blue-300 border border-blue-500/40 flex items-center gap-1.5';
+                dot.className = 'w-2 h-2 rounded-full bg-blue-400 animate-ping';
+            } else if (type === 'success') {
+                pill.className = 'px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5';
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+            } else if (type === 'error') {
+                pill.className = 'px-3 py-1.5 rounded-full text-xs font-bold bg-rose-950 text-rose-300 border border-rose-500/40 flex items-center gap-1.5';
+                dot.className = 'w-2 h-2 rounded-full bg-rose-400';
+            } else {
+                pill.className = 'px-3 py-1.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-gh-border flex items-center gap-1.5';
+                dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+            }
+        }
+
+        function showToast(msg, icon = '✅') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastText').textContent = msg;
+            document.getElementById('toastIcon').textContent = icon;
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            clearTimeout(toast._t);
+            toast._t = setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 3000);
+        }
+
+        function switchInputMode(mode) {
+            const isUrl = mode === 'url';
+            document.getElementById('urlModePanel').classList.toggle('hidden', !isUrl);
+            document.getElementById('zipModePanel').classList.toggle('hidden', isUrl);
+
+            document.getElementById('modeUrlBtn').className = isUrl
+                ? 'min-h-[44px] rounded-lg text-xs sm:text-sm font-bold transition-all bg-gh-blue text-slate-950 shadow-md flex items-center justify-center gap-1.5 cursor-pointer'
+                : 'min-h-[44px] rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-400 hover:text-white flex items-center justify-center gap-1.5 cursor-pointer';
+
+            document.getElementById('modeZipBtn').className = !isUrl
+                ? 'min-h-[44px] rounded-lg text-xs sm:text-sm font-bold transition-all bg-gh-blue text-slate-950 shadow-md flex items-center justify-center gap-1.5 cursor-pointer'
+                : 'min-h-[44px] rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-400 hover:text-white flex items-center justify-center gap-1.5 cursor-pointer';
+        }
+
+        function switchMainTab(tab) {
+            const tabs = ['preview', 'output', 'edit'];
+            tabs.forEach(t => {
+                const isActive = t === tab;
+                const btn = document.getElementById(`tab${t.charAt(0).toUpperCase() + t.slice(1)}Btn`);
+                const panel = document.getElementById(`panel${t.charAt(0).toUpperCase() + t.slice(1)}`);
+                panel.classList.toggle('hidden', !isActive);
+
+                btn.className = isActive
+                    ? 'min-h-[48px] text-xs sm:text-sm font-extrabold border-b-2 border-gh-blue text-gh-blue bg-gh-card/50 flex items-center justify-center gap-1.5 cursor-pointer'
+                    : 'min-h-[48px] text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-white flex items-center justify-center gap-1.5 cursor-pointer';
+            });
+        }
+
+        function switchEditSubTab(sub) {
+            ['html', 'css', 'js'].forEach(s => {
+                const isActive = s === sub;
+                document.getElementById(`edit${s.charAt(0).toUpperCase() + s.slice(1)}Area`).classList.toggle('hidden', !isActive);
+                const btn = document.getElementById(`sub${s.charAt(0).toUpperCase() + s.slice(1)}Btn`);
+                if (isActive) {
+                    const colors = {
+                        html: 'bg-orange-500/20 text-orange-400 border-orange-500/40',
+                        css: 'bg-sky-500/20 text-sky-400 border-sky-500/40',
+                        js: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/40'
+                    };
+                    btn.className = `min-h-[38px] px-3.5 rounded-lg text-xs font-mono font-bold border cursor-pointer ${colors[s]}`;
+                } else {
+                    btn.className = 'min-h-[38px] px-3.5 rounded-lg text-xs font-mono font-bold text-slate-400 cursor-pointer';
+                }
+            });
+        }
+
+        function toggleFullScreen() {
+            const panel = document.getElementById('panelPreview');
+            const isFull = panel.classList.toggle('fullscreen-preview');
+            document.getElementById('fsBtnLabel').textContent = isFull ? 'تصغير' : 'تكبير';
+        }
+
+        // --- منطق السحب عبر الرابط (URL Ripper) ---
+
+        /**
+         * تحليل رابط CodePen واستخراج اسم المستخدم ومعرف المشروع (Pen ID)
+         */
+        function parseCodePenUrl(rawUrl) {
+            try {
+                let clean = rawUrl.trim();
+                if (!clean.startsWith('http')) clean = 'https://' + clean;
+                const urlObj = new URL(clean);
+                if (!urlObj.hostname.includes('codepen.io')) return null;
+
+                // يدعم /user/pen/id أو /user/full/id أو /user/details/id أو /user/debug/id
+                const match = urlObj.pathname.match(/^\/([^\/]+)\/(?:pen|full|details|debug|live)\/([^\/?#]+)/i);
+                if (!match) return null;
+
+                return {
+                    user: match[1],
+                    penId: match[2],
+                    baseUrl: `https://codepen.io/${match[1]}/pen/${match[2]}`
+                };
+            } catch (e) {
+                return null;
+            }
+        }
+
+        /**
+         * جلب نص عبر وسطاء CORS مع المحاولة التلقائية في حال فشل أحدهم
+         */
+        async function fetchWithProxyFallback(targetUrl) {
+            for (let i = 0; i < CORS_PROXIES.length; i++) {
+                try {
+                    const proxyUrl = CORS_PROXIES[i](targetUrl);
+                    const controller = new AbortController();
+                    const timeoutId = setTimeout(() => controller.abort(), 9000);
+
+                    const res = await fetch(proxyUrl, { signal: controller.signal });
+                    clearTimeout(timeoutId);
+
+                    if (res.ok) {
+                        const text = await res.text();
+                        // التأكد أن الرد ليس صفحة حظر من Cloudflare
+                        if (text && !text.includes('cf-browser-verification') && !text.includes('Just a moment...')) {
+                            return text;
+                        }
+                    }
+                } catch (err) {
+                    // الانتقال للوسيط التالي بصمت
+                }
+            }
+            return null;
+        }
+
+        async function pasteAndFetch() {
+            try {
+                const clipText = await navigator.clipboard.readText();
+                if (clipText && clipText.includes('codepen.io')) {
+                    document.getElementById('penUrlInput').value = clipText.trim();
+                    await fetchFromInput();
+                } else if (clipText) {
+                    document.getElementById('penUrlInput').value = clipText.trim();
+                    showToast('تم لصق النص، اضغط تشغيل الرابط', '📋');
+                } else {
+                    showToast('الحافظة فارغة! انسخ رابط CodePen أولاً', '⚠️');
+                }
+            } catch (err) {
+                // في حال منع المتصفح القراءة التلقائية للحافظة على iOS
+                const input = document.getElementById('penUrlInput');
+                input.focus();
+                showToast('الصق الرابط في المربع واضغط تشغيل', '👆');
+            }
+        }
+
+        async function fetchFromInput() {
+            const rawUrl = document.getElementById('penUrlInput').value;
+            const parsed = parseCodePenUrl(rawUrl);
+
+            if (!parsed) {
+                showToast('يرجى إدخال رابط مشروع CodePen صحيح', '⚠️');
+                return;
+            }
+
+            document.getElementById('corsFallbackBanner').classList.add('hidden');
+            setStatus('جاري سحب الأكواد...', 'loading');
+
+            try {
+                // جلب الملفات المترجمة مباشرة (.html, .css, .js) + صفحة العرض لاكتشاف الروابط الخارجية
+                const [htmlRaw, cssRaw, jsRaw, fullPageHtml] = await Promise.all([
+                    fetchWithProxyFallback(`${parsed.baseUrl}.html`),
+                    fetchWithProxyFallback(`${parsed.baseUrl}.css`),
+                    fetchWithProxyFallback(`${parsed.baseUrl}.js`),
+                    fetchWithProxyFallback(`https://codepen.io/${parsed.user}/full/${parsed.penId}`)
+                ]);
+
+                if (htmlRaw === null && cssRaw === null && jsRaw === null) {
+                    setStatus('تعذر السحب المباشر', 'error');
+                    document.getElementById('corsFallbackBanner').classList.remove('hidden');
+                    showToast('المشروع محمي، استخدم خيار ملف ZIP', '⚠️');
+                    return;
+                }
+
+                // تنظيف الكود المسحوب
+                state.html = (htmlRaw || '').trim();
+                state.css = (cssRaw || '').trim();
+                state.js = (jsRaw || '').trim();
+                state.headTags = [];
+                state.scriptTags = [];
+                state.title = `CodePen - ${parsed.penId}`;
+
+                // 1. استخراج المكتبات الخارجية من صفحة Full View إن توفرت
+                if (fullPageHtml) {
+                    extractExternalDepsFromHtml(fullPageHtml);
+                }
+
+                // 2. الفحص الذكي للكود لإضافة أي مكتبات ناقصة (GSAP, Three.js, Lenis...)
+                detectAndInjectSmartLibs();
+
+                // تحديث الواجهة وتشغيل المعاينة
+                syncEditorsWithState();
+                renderLibBadges();
+                rebuildAndRender(true);
+                switchMainTab('preview');
+
+                setStatus('تم السحب بنجاح', 'success');
+                showToast('تم سحب الأنميشن وتجميعه بنجاح!', '🚀');
+            } catch (error) {
+                setStatus('خطأ في الاتصال', 'error');
+                document.getElementById('corsFallbackBanner').classList.remove('hidden');
+            }
+        }
+
+        /**
+         * تحليل HTML المستخرج للعثور على روابط Google Fonts أو مكتبات خارجية
+         */
+        function extractExternalDepsFromHtml(rawHtml) {
+            try {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(rawHtml, 'text/html');
+
+                doc.querySelectorAll('link[rel="stylesheet"]').forEach(link => {
+                    const href = link.getAttribute('href');
+                    if (href && href.startsWith('http') && !href.includes('codepen.io/assets')) {
+                        addUniqueHeadTag(`<link rel="stylesheet" href="${href}">`);
+                    }
+                });
+
+                doc.querySelectorAll('script[src]').forEach(scr => {
+                    const src = scr.getAttribute('src');
+                    if (src && src.startsWith('http') && !src.includes('codepen.io/assets') && !src.includes('cpwebassets')) {
+                        addUniqueScriptTag(src);
+                    }
+                });
+            } catch (e) {}
+        }
+
+        /**
+         * الكشف الذكي عن المكتبات المستخدمة في JS وحقنها تلقائياً
+         */
+        function detectAndInjectSmartLibs() {
+            const combinedCode = `${state.html}\n${state.js}`;
+            SMART_LIB_SIGNATURES.forEach(lib => {
+                if (lib.regex.test(combinedCode)) {
+                    if (lib.url) {
+                        // التحقق من عدم وجود المكتبة مسبقاً
+                        const alreadyExists = state.scriptTags.some(s => s.toLowerCase().includes(lib.name.split(' ')[0].toLowerCase()));
+                        if (!alreadyExists) {
+                            addUniqueScriptTag(lib.url);
+                        }
+                    }
+                    if (lib.js) addUniqueScriptTag(lib.js);
+                    if (lib.css) addUniqueHeadTag(`<link rel="stylesheet" href="${lib.css}">`);
+                }
+            });
+        }
+
+        function addUniqueHeadTag(tag) {
+            if (!state.headTags.includes(tag)) {
+                state.headTags.push(tag);
+            }
+        }
+
+        function addUniqueScriptTag(url) {
+            if (!state.scriptTags.includes(url)) {
+                state.scriptTags.push(url);
+            }
+        }
+
+        // --- منطق استيراد ودمج ملف Export ZIP ---
+
+        async function handleZipUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            setStatus('جاري فك ودمج ZIP...', 'loading');
+
+            try {
+                const zip = await JSZip.loadAsync(file);
+                let indexHtmlFile = null;
+                let styleCssFile = null;
+                let scriptJsFile = null;
+
+                // البحث عن مجلد dist/ (الذي يحتوي على الأكواد المترجمة الجاهزة من CodePen) أو المجلد الرئيسي
+                zip.forEach((relativePath, zipEntry) => {
+                    if (zipEntry.dir) return;
+                    const lower = relativePath.toLowerCase();
+
+                    if (lower.endsWith('dist/index.html') || (!indexHtmlFile && lower.endsWith('index.html'))) {
+                        indexHtmlFile = zipEntry;
+                    }
+                    if (lower.endsWith('dist/style.css') || (!styleCssFile && lower.endsWith('style.css'))) {
+                        styleCssFile = zipEntry;
+                    }
+                    if (lower.endsWith('dist/script.js') || (!scriptJsFile && lower.endsWith('script.js'))) {
+                        scriptJsFile = zipEntry;
+                    }
+                });
+
+                if (!indexHtmlFile) {
+                    setStatus('ملف ZIP غير صالح', 'error');
+                    showToast('لم يتم العثور على index.html داخل الملف', '⚠️');
+                    return;
+                }
+
+                const rawIndexHtml = await indexHtmlFile.async('string');
+                const rawCss = styleCssFile ? await styleCssFile.async('string') : '';
+                const rawJs = scriptJsFile ? await scriptJsFile.async('string') : '';
+
+                // تحليل index.html لاستخراج محتوى body والمكتبات الخارجية المرتبطة به
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(rawIndexHtml, 'text/html');
+
+                state.headTags = [];
+                state.scriptTags = [];
+
+                // استخراج الروابط الخارجية (خطوط ومكتبات CSS) مع تجاهل ./style.css المحلي
+                doc.querySelectorAll('link[rel="stylesheet"]').forEach(link => {
+                    const href = link.getAttribute('href');
+                    if (href && !href.includes('style.css')) {
+                        addUniqueHeadTag(`<link rel="stylesheet" href="${href}">`);
+                    }
+                });
+
+                // استخراج السكربتات الخارجية (GSAP, Three.js...) مع تجاهل ./script.js المحلي
+                doc.querySelectorAll('script[src]').forEach(scr => {
+                    const src = scr.getAttribute('src');
+                    if (src && !src.includes('script.js')) {
+                        addUniqueScriptTag(src);
+                    }
+                });
+
+                // تنظيف وسوم script المحلية من body
+                doc.querySelectorAll('script').forEach(s => {
+                    const src = s.getAttribute('src') || '';
+                    if (!src || src.includes('script.js')) {
+                        s.remove();
+                    }
+                });
+
+                state.title = doc.title || 'CodePen Bundled Project';
+                state.html = doc.body.innerHTML.trim();
+                state.css = rawCss.trim();
+                state.js = rawJs.trim();
+
+                syncEditorsWithState();
+                renderLibBadges();
+                rebuildAndRender(true);
+                switchMainTab('preview');
+
+                setStatus('تم دمج ZIP بنجاح', 'success');
+                showToast('تم فك ودمج المشروع في ملف واحد بنجاح!', '📦');
+            } catch (err) {
+                setStatus('فشل قراءة ZIP', 'error');
+                showToast('حدث خطأ أثناء فك ضغط الملف', '⚠️');
+            } finally {
+                event.target.value = '';
+            }
+        }
+
+        // --- التجميع وبناء الملف الواحد المستقل ---
+
+        function renderLibBadges() {
+            const box = document.getElementById('detectedLibsBox');
+            const container = document.getElementById('libsBadges');
+            container.innerHTML = '';
+
+            if (state.scriptTags.length === 0 && state.headTags.length === 0) {
+                box.classList.add('hidden');
+                return;
+            }
+
+            box.classList.remove('hidden');
+
+            state.scriptTags.forEach((url, idx) => {
+                const shortName = url.split('/').pop().split('?')[0] || 'script.js';
+                const badge = document.createElement('span');
+                badge.dir = 'ltr';
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-950/70 border border-blue-500/30 text-blue-300 text-[11px] font-mono';
+                badge.innerHTML = `<span>${shortName}</span><button onclick="removeScriptLib(${idx})" class="text-rose-400 font-bold hover:text-rose-300 cursor-pointer">&times;</button>`;
+                container.appendChild(badge);
+            });
+        }
+
+        function removeScriptLib(index) {
+            state.scriptTags.splice(index, 1);
+            renderLibBadges();
+            rebuildAndRender(true);
+        }
+
+        function promptAddCustomLib() {
+            document.getElementById('modalLibUrlInput').value = '';
+            document.getElementById('customLibModal').classList.remove('hidden');
+        }
+
+        function closeCustomLibModal() {
+            document.getElementById('customLibModal').classList.add('hidden');
+        }
+
+        function confirmAddCustomLib() {
+            const url = document.getElementById('modalLibUrlInput').value.trim();
+            if (url) {
+                if (url.endsWith('.css')) {
+                    addUniqueHeadTag(`<link rel="stylesheet" href="${url}">`);
+                } else {
+                    addUniqueScriptTag(url);
+                }
+                renderLibBadges();
+                rebuildAndRender(true);
+                showToast('تمت إضافة المكتبة وتحديث المعاينة');
+            }
+            closeCustomLibModal();
+        }
+
+        function syncEditorsWithState() {
+            document.getElementById('editHtmlArea').value = state.html;
+            document.getElementById('editCssArea').value = state.css;
+            document.getElementById('editJsArea').value = state.js;
+        }
+
+        function applyManualEdits() {
+            state.html = document.getElementById('editHtmlArea').value;
+            state.css = document.getElementById('editCssArea').value;
+            state.js = document.getElementById('editJsArea').value;
+            detectAndInjectSmartLibs();
+            renderLibBadges();
+            rebuildAndRender(true);
+            switchMainTab('preview');
+            showToast('تم تحديث المعاينة والكود الموحد');
+        }
+
+        function buildSingleHtmlFile() {
+            const headLinks = state.headTags.map(t => `    ${t}`).join('\n');
+            const scriptLinks = state.scriptTags.map(src => `    <script src="${src}"><\/script>`).join('\n');
+
+            return `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${state.title}</title>
+${headLinks ? headLinks + '\n' : ''}    <style>
+${state.css}
+    </style>
+</head>
+<body>
+${state.html}
+
+${scriptLinks ? scriptLinks + '\n' : ''}    <script>
+${state.js}
+    <\/script>
+</body>
+</html>`;
+        }
+
+        function rebuildAndRender(forceReload = false) {
+            const bundled = buildSingleHtmlFile();
+            document.getElementById('finalCodeBox').value = bundled;
+
+            const iframe = document.getElementById('liveIframe');
+            if (forceReload) {
+                iframe.srcdoc = '';
+                setTimeout(() => {
+                    iframe.srcdoc = bundled;
+                }, 40);
+            } else {
+                iframe.srcdoc = bundled;
+            }
+        }
+
+        // --- النسخ والتحميل ---
+
+        function copyFinalCode() {
+            const box = document.getElementById('finalCodeBox');
+            if (!box.value.trim()) return;
+
+            box.select();
+            box.setSelectionRange(0, 999999);
+            try {
+                document.execCommand('copy');
+                showToast('تم نسخ الكود بالكامل! الصقه في أي مكان.', '📋');
+            } catch (e) {
+                showToast('حدد النص داخل المربع وانسخه يدوياً', '⚠️');
+            }
+            window.getSelection().removeAllRanges();
+        }
+
+        function downloadSingleFile() {
+            const code = document.getElementById('finalCodeBox').value;
+            const blob = new Blob([code], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'animation.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('تم بدء تحميل ملف animation.html', '⬇️');
+        }
+
+        // --- تهيئة أولية بمثال أنميشن تفاعلي يعمل عند الفتح ---
+        window.addEventListener('DOMContentLoaded', () => {
+            state.title = 'Interactive Neon Pulse';
+            state.html = `<div class="wrap">
+  <div class="glow"></div>
+  <div class="badge">جاهز لسحب مشاريع CodePen ⚡</div>
+</div>`;
+            state.css = `body {
+  margin: 0;
+  height: 100vh;
+  display: grid;
+  place-items: center;
+  background: #090d16;
+  font-family: system-ui, sans-serif;
+  overflow: hidden;
+}
+.wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.glow {
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #3b82f6, #10b981, #8b5cf6, #3b82f6);
+  filter: blur(32px);
+  animation: spin 4s linear infinite;
+}
+.badge {
+  position: relative;
+  padding: 16px 26px;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #f8fafc;
+  font-weight: 700;
+  font-size: 15px;
+  direction: rtl;
+  box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}`;
+            state.js = `// الصق رابط أي مشروع CodePen بالأعلى واضغط "لصق وسحب فوراً"`;
+            syncEditorsWithState();
+            rebuildAndRender(false);
+        });
+    </script>
+</body>
+</html>
